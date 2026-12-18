@@ -70,13 +70,14 @@ const n=s=>s.replace(/\u00a0/g," ");
  await pick(before); assert.equal($("restoreAsk").hidden,false); console.log("restore rejects bad files, asks before replacing");
  const sent=[], downloads=[];
  let failure=null;
- Object.assign($.ctx,{File:class{constructor(parts,name,o){this.name=name;this.type=o.type}},URL:{createObjectURL:()=>"blob:test"},matchMedia:()=>({matches:true}),
+ Object.assign($.ctx,{File:class{constructor(parts,name,o){this.name=name;this.type=o.type;this.text=async()=>parts.join("")}},URL:{createObjectURL:()=>"blob:test"},matchMedia:()=>({matches:true}),
   navigator:{canShare:()=>true,share:async({files})=>{if(failure)throw{name:failure};sent.push(files[0])}}});
  $.ctx.document.body={append(){}};
  $.ctx.document.createElement=()=>({remove(){},click(){downloads.push(this.download)}});
  await $("backup").onclick(); assert.equal(sent[0].type,"text/plain"); assert(sent[0].name.endsWith(".txt"));
  failure="AbortError"; await $("backup").onclick(); assert.equal(downloads.length,0);
  failure="NotAllowedError"; await $("backup").onclick(); assert.equal(downloads.length,1);
+ await pick(await sent[0].text()); assert.equal($("restoreAsk").hidden,false,"a saved backup can be restored");
  console.log("backup shares a text file, respects cancel, downloads when sharing is refused");
  ls.v.householdBudget="{broken"; $=page(); await tick(); assert.equal(ls.v.householdBudget,"{broken"); console.log("damaged data left untouched:",$("status").textContent);
 })().catch(e=>{console.error(e);process.exit(1)});

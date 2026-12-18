@@ -136,7 +136,7 @@ li.paid .name,li.paid .amt{color:var(--muted);text-decoration:line-through}
   <div class="actions">
     <button type="button" id="backup">Save a backup</button>
     <button type="button" id="restore">Restore a backup</button>
-    <input type="file" id="file" accept=".json,application/json" hidden>
+    <input type="file" id="file" accept=".txt,.json,text/plain,application/json" hidden>
   </div>
   <div id="restoreAsk" class="confirm" hidden>
     <span>Replace everything here with the backup?</span>
@@ -220,19 +220,27 @@ function localStore(){
   return {doc, collection};
 }
 
-$("backup").onclick = async () => {
-  const name = "household-budget-backup-"+new Date().toLocaleDateString("en-CA")+".json";
-  const file = new File([JSON.stringify(readStore(),null,1)], name, {type:"application/json"});
-  if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})) {
-    try { await navigator.share({files:[file]}); $("backupNote").textContent = "Backup shared."; }
-    catch(e) { $("backupNote").textContent = "Backup was not saved."; }
-    return;
-  }
+function downloadBackup(file){
   const link = document.createElement("a");
   link.href = URL.createObjectURL(file);
-  link.download = name;
+  link.download = file.name;
+  document.body.append(link);
   link.click();
+  link.remove();
   $("backupNote").textContent = "Backup saved to your downloads.";
+}
+$("backup").onclick = async () => {
+  const name = "household-budget-backup-"+new Date().toLocaleDateString("en-CA")+".txt";
+  const file = new File([JSON.stringify(readStore(),null,1)], name, {type:"text/plain"});
+  if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file]}); $("backupNote").textContent = "Backup shared."; }
+    catch(e) {
+      if (e.name === "AbortError") $("backupNote").textContent = "Backup cancelled. Nothing was saved.";
+      else downloadBackup(file);
+    }
+    return;
+  }
+  downloadBackup(file);
 };
 let pending = null;
 $("restore").onclick = () => $("file").click();

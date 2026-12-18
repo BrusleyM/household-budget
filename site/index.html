@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Household budget</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f6b55">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#14231f;--muted:#5b6b66;--line:#dbe3e0;--accent:#0f6b55;--on-accent:#fff;--bad:#b3261e;--bad-bg:#fdecea}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101614;--card:#19211e;--ink:#e8efec;--muted:#9bada7;--line:#2c3834;--accent:#5cc7a8;--on-accent:#06231b;--bad:#ff9d94;--bad-bg:#3a1a17}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101614;--card:#19211e;--ink:#e8efec;--muted:#9bada7;--line:#2c3834;--accent:#5cc7a8;--on-accent:#06231b;--bad:#ff9d94;--bad-bg:#3a1a17}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.3rem;margin:0}
+h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.money{font-variant-numeric:tabular-nums}
+.big{font-size:2.2rem;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.label{color:var(--muted);font-size:.85rem}
+.after{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.after .money{font-size:1.4rem;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats .money{font-weight:600;font-size:.95rem;overflow-wrap:anywhere}
+.neg{color:var(--bad)}
+.alert{background:var(--bad-bg);color:var(--bad);border:2px solid var(--bad);border-radius:12px;padding:10px 14px;font-weight:600}
+.note{color:var(--muted);font-size:.9rem;margin:0}
+input,select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:9px 12px;min-height:42px}
+input{width:100%;min-width:0;background:var(--bg)}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:end}
+.row>label{flex:1;min-width:0}
+label{display:block;font-size:.85rem;color:var(--muted)}
+label input{margin-top:3px;color:var(--ink);font-size:1rem}
+.fields{display:grid;grid-template-columns:2fr 1.3fr 1fr;gap:8px}
+@media (max-width:480px){.fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/-1}}
+.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.error{color:var(--bad);font-size:.9rem;margin:8px 0 0}
+ul{list-style:none;margin:0;padding:0}
+li{border-top:1px solid var(--line);padding:12px 0}
+li:first-child{border-top:0;padding-top:0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.panel{display:flex;flex-direction:column;gap:14px}
+.edit{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,.7fr) auto;gap:8px;align-items:end}
+.edit input{padding:8px}
+@media (max-width:480px){.edit{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto}.edit label:first-child{grid-column:1/-1}}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.confirm span{margin-right:auto}
+.tick{display:flex;gap:12px;align-items:center;color:var(--ink);font-size:1rem;cursor:pointer;min-height:42px}
+.tick input{width:26px;height:26px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+.tick .what{flex:1;min-width:0}
+.tick .what>span{display:block}
+.meta{color:var(--muted);font-size:.85rem}
+.meta.late{color:var(--bad);font-weight:600}
+.name{font-weight:600;overflow-wrap:anywhere}
+.amt{white-space:nowrap;font-weight:600}
+li.paid .name,li.paid .amt{color:var(--muted);text-decoration:line-through}
+.total{display:flex;justify-content:space-between;gap:12px;border-top:2px solid var(--line);margin-top:4px;padding-top:10px;font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Household budget</h1>
+  <select id="month" aria-label="Month" disabled></select>
+</header>
+<p id="status" class="note" role="status">Loading your budget…</p>
+<div id="alert" class="alert" role="alert" hidden></div>
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" id="tabExpenses" aria-controls="expensesPanel">Expenses</button>
+  <button type="button" role="tab" id="tabPayments" aria-controls="paymentsPanel">Payments</button>
+</nav>
+<p id="past" class="note" hidden>This is a past month. It is kept for reference and cannot be changed.</p>
+<div id="expensesPanel" class="panel" role="tabpanel">
+<form id="incomeForm" class="card" novalidate>
+  <div class="row">
+    <label>Household income this month (R)<input id="income" inputmode="decimal" autocomplete="off" disabled></label>
+    <button class="primary" id="incomeSave" disabled>Save</button>
+  </div>
+  <p id="incomeError" class="error" hidden></p>
+</form>
+<form id="expenseForm" class="card" novalidate>
+  <h2>Add an expense</h2>
+  <div class="fields">
+    <label>Name<input id="name" maxlength="60" autocomplete="off" disabled></label>
+    <label>Amount (R)<input id="amount" inputmode="decimal" autocomplete="off" disabled></label>
+    <label>Due day (optional)<input id="due" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off" disabled></label>
+  </div>
+  <div class="actions">
+    <button class="primary" id="add" disabled>Add expense</button>
+  </div>
+  <p id="formError" class="error" hidden></p>
+</form>
+<section class="card">
+  <h2>Your expenses</h2>
+  <p id="empty" class="note">No expenses yet.</p>
+  <p id="listError" class="error" role="alert" hidden></p>
+  <ul id="list"></ul>
+  <div class="total"><span>Total expenses</span><span id="total" class="money">–</span></div>
+</section>
+</div>
+<div id="paymentsPanel" class="panel" role="tabpanel" hidden>
+<section class="card" aria-label="Summary">
+  <div class="label">Left now (income minus what you have paid)</div>
+  <div id="leftNow" class="big money">–</div>
+  <div class="after">
+    <div class="label">Left after everything unpaid is paid</div>
+    <div id="leftAfter" class="money">–</div>
+  </div>
+  <div class="stats">
+    <div><div class="label">Income</div><div id="sIncome" class="money">–</div></div>
+    <div><div class="label">Paid</div><div id="sPaid" class="money">–</div></div>
+    <div><div class="label">Still owing</div><div id="sOwing" class="money">–</div></div>
+  </div>
+</section>
+<section class="card">
+  <h2>Tick what you have paid</h2>
+  <p id="payEmpty" class="note">Add your expenses on the Expenses page first.</p>
+  <ul id="payList"></ul>
+</section>
+</div>
+<section class="card">
+  <h2>Backup</h2>
+  <p class="note">Your figures are saved only in this browser on this device. Save a backup after you make changes.</p>
+  <div class="actions">
+    <button type="button" id="backup">Save a backup</button>
+    <button type="button" id="restore">Restore a backup</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <div id="restoreAsk" class="confirm" hidden>
+    <span>Replace everything here with the backup?</span>
+    <button type="button" class="neg" id="restoreYes">Replace</button>
+    <button type="button" id="restoreNo">Cancel</button>
+  </div>
+  <p id="backupNote" class="note" role="status"></p>
+</section>
+</main>
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const thisMonth = () => { const d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1); };
+const monthName = k => new Date(+k.slice(0,4), +k.slice(5)-1, 1).toLocaleDateString("en-ZA",{month:"long",year:"numeric"});
+
+function money(c){
+  const a = Math.abs(c);
+  const r = String(Math.floor(a/100)).replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0");
+  return (c<0?"−":"")+"R\u00a0"+r+"."+pad(a%100);
+}
+function parseMoney(text){
+  let s = text.replace(/[\s\u00a0\u202f]/g,"").replace(/^r/i,"");
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) s = s.replace(/,/g,"");
+  else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s)) s = s.replace(/\./g,"").replace(",",".");
+  else if (/^\d+([.,]\d{0,2})?$/.test(s)) s = s.replace(",",".");
+  else return null;
+  const c = Math.round(Number(s)*100);
+  return c <= 100000000000 ? c : null;
+}
+const plain = c => (c/100).toFixed(2);
+
+let db = null, months = null, items = [], selected = thisMonth();
+let monthsReady = false, itemsReady = false, unsubItems = null;
+const rows = new Map(), payRows = new Map(), queues = new Map();
+let rolling = false, incomeDirty = false;
+
+const STORE = "householdBudget";
+function readStore(){
+  const data = JSON.parse(localStorage.getItem(STORE) || "{}");
+  if (!isBudget(data)) throw {code:"damaged saved data"};
+  return data;
+}
+function isBudget(data){
+  const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  return object(data) && Object.entries(data).every(([path, v]) => {
+    if (!object(v)) return false;
+    if (/^months\/\d{4}-\d{2}$/.test(path)) return v.incomeCents === null || Number.isInteger(v.incomeCents);
+    return /^months\/\d{4}-\d{2}\/items\/[\w-]+$/.test(path) && typeof v.name === "string" && Number.isInteger(v.amountCents) && typeof v.paid === "boolean";
+  });
+}
+function localStore(){
+  const listeners = new Set();
+  const childrenOf = (data, path) => Object.keys(data).filter(k => k.startsWith(path+"/") && !k.slice(path.length+1).includes("/"));
+  const snapshot = path => {
+    const data = readStore();
+    return { docs: childrenOf(data,path).map(k => ({ id:k.slice(path.length+1), data:() => data[k] })), metadata:{fromCache:false} };
+  };
+  const emit = () => queueMicrotask(() => listeners.forEach(l => l.next(snapshot(l.path))));
+  const change = async edit => { const data = readStore(); edit(data); localStorage.setItem(STORE, JSON.stringify(data)); emit(); };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  const doc = path => ({
+    set: value => change(d => { d[path] = value; }),
+    update: value => change(d => { if (!d[path]) throw {code:"it was deleted"}; d[path] = {...d[path], ...value}; }),
+    delete: () => change(d => { delete d[path]; }),
+    collection: name => collection(path+"/"+name)
+  });
+  const collection = path => ({
+    doc: id => doc(path+"/"+(id || newId())),
+    add: value => doc(path+"/"+newId()).set(value),
+    get: async () => snapshot(path),
+    onSnapshot(next, error){
+      const listener = {path, next};
+      listeners.add(listener);
+      queueMicrotask(() => { try { if (listeners.has(listener)) next(snapshot(path)); } catch(e) { error(e); } });
+      return () => listeners.delete(listener);
+    }
+  });
+  addEventListener("storage", emit);
+  return {doc, collection};
+}
+
+$("backup").onclick = async () => {
+  const name = "household-budget-backup-"+new Date().toLocaleDateString("en-CA")+".json";
+  const file = new File([JSON.stringify(readStore(),null,1)], name, {type:"application/json"});
+  if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file]}); $("backupNote").textContent = "Backup shared."; }
+    catch(e) { $("backupNote").textContent = "Backup was not saved."; }
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  $("backupNote").textContent = "Backup saved to your downloads.";
+};
+let pending = null;
+$("restore").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  try {
+    pending = JSON.parse(await file.text());
+    if (!isBudget(pending)) throw new Error();
+    $("restoreAsk").hidden = false; $("backupNote").textContent = "";
+  } catch(e) {
+    pending = null; $("restoreAsk").hidden = true;
+    $("backupNote").textContent = "That file is not a budget backup. Nothing was changed.";
+  }
+};
+$("restoreNo").onclick = () => { pending = null; $("restoreAsk").hidden = true; };
+$("restoreYes").onclick = () => {
+  localStorage.setItem(STORE, JSON.stringify(pending));
+  location.reload();
+};
+
+const monthDoc = k => db.doc("months/"+k);
+const itemsOf = k => monthDoc(k).collection("items");
+const current = () => months && months.get(selected);
+const editable = () => monthsReady && itemsReady && !rolling && selected === thisMonth();
+
+function status(text){ $("status").textContent = text || ""; $("status").hidden = !text; }
+function showError(id,text){ $(id).textContent = text || ""; $(id).hidden = !text; }
+function fail(e){
+  status("That did not save or load ("+((e && (e.code || e.name)) || "unknown problem")+"). Check that your browser allows this file to store data.");
+}
+async function write(task){
+  try { await task(); status(""); return true; }
+  catch(e){ fail(e); return false; }
+}
+async function ensureMonth(){
+  if (!current()) await monthDoc(selected).set({incomeCents:null});
+}
+
+function render(){
+  const can = editable();
+  const inc = current() ? current().incomeCents : null;
+  const has = typeof inc === "number";
+  let paid = 0, owing = 0;
+  items.forEach(i => { if (i.paid) paid += i.amountCents; else owing += i.amountCents; });
+  const ready = monthsReady && itemsReady && !rolling;
+
+  const figure = (id,v) => { const el = $(id); el.textContent = ready && v !== null ? money(v) : "–"; el.classList.toggle("neg", v !== null && v < 0); };
+  figure("leftNow", has ? inc-paid : null);
+  figure("leftAfter", has ? inc-paid-owing : null);
+  figure("sIncome", has ? inc : null);
+  figure("sPaid", paid);
+  figure("sOwing", owing);
+  if (ready && !has) $("leftNow").textContent = $("leftAfter").textContent = "Enter income";
+  $("leftNow").style.fontSize = ready && !has ? "1.4rem" : "";
+
+  let warn = "";
+  if (ready && has && inc-paid < 0) warn = "Overspent: you have already paid "+money(paid-inc)+" more than your income.";
+  else if (ready && has && inc-paid-owing < 0) warn = "Over budget: your expenses are "+money(paid+owing-inc)+" more than your income.";
+  $("alert").textContent = warn; $("alert").hidden = !warn;
+
+  $("past").hidden = selected === thisMonth();
+  $("incomeForm").hidden = $("expenseForm").hidden = selected !== thisMonth();
+  ["income","incomeSave","name","amount","due","add"].forEach(id => $(id).disabled = !can);
+  if (!incomeDirty) $("income").value = has ? plain(inc) : "";
+
+  figure("total", paid+owing);
+  renderList(ready, can);
+}
+
+function renderMonths(){
+  const keys = new Set(months ? months.keys() : []);
+  keys.add(thisMonth());
+  const sel = $("month");
+  sel.replaceChildren(...[...keys].sort().reverse().map(k => new Option(monthName(k), k, false, k === selected)));
+  sel.value = selected;
+  sel.disabled = !monthsReady;
+}
+
+function dueText(i){
+  if (i.paid) return { text: "Paid" + (i.paidOn ? " on "+new Date(i.paidOn).toLocaleDateString("en-ZA",{day:"numeric",month:"short"}) : ""), late:false };
+  if (!i.dueDay) return { text:"Not paid", late:false };
+  const y = +selected.slice(0,4), m = +selected.slice(5)-1;
+  const due = new Date(y, m, Math.min(i.dueDay, new Date(y,m+1,0).getDate()));
+  const today = new Date(); today.setHours(0,0,0,0);
+  const day = due.toLocaleDateString("en-ZA",{day:"numeric",month:"short"});
+  if (due < today) return { text:"Overdue, was due "+day, late:true };
+  if (+due === +today) return { text:"Due today", late:true };
+  return { text:"Due "+day, late:false };
+}
+
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function button(label, cls, onClick, aria){
+  const b = el("button", cls, label);
+  b.type = "button";
+  if (aria) b.setAttribute("aria-label", aria);
+  b.onclick = onClick;
+  return b;
+}
+function queued(key, task){
+  const next = (queues.get(key) || Promise.resolve()).then(() => write(task));
+  queues.set(key, next);
+  return next;
+}
+
+const fields = {
+  name: { label:"Name", key:"name", show:v => v, read:t => t.trim() || undefined, error:"A name cannot be empty." },
+  amount: { label:"Amount (R)", key:"amountCents", show:plain, read:t => parseMoney(t.trim()) || undefined, error:"Enter an amount above zero, such as 1250 or 1250.50." },
+  due: { label:"Due day", key:"dueDay", show:v => v ? String(v) : "", read:readDay, error:"Due day must be a number from 1 to 31, or left empty." }
+};
+function readDay(t){
+  const d = t.trim();
+  if (!d) return null;
+  return /^\d{1,2}$/.test(d) && +d >= 1 && +d <= 31 ? +d : undefined;
+}
+
+function editRow(id){
+  const month = selected, ref = itemsOf(month).doc(id), row = { li: el("li"), inputs:{}, item:null };
+  const grid = el("div","edit");
+  Object.entries(fields).forEach(([name, f]) => {
+    const label = el("label","",f.label), input = el("input");
+    input.autocomplete = "off";
+    if (name !== "name") input.inputMode = name === "amount" ? "decimal" : "numeric";
+    input.onchange = () => {
+      const value = f.read(input.value);
+      if (value === undefined) { input.value = f.show(row.item[f.key]); return showError("listError", row.item.name+": "+f.error); }
+      showError("listError","");
+      input.value = f.show(value);
+      if (value !== row.item[f.key]) {
+        row.item = {...row.item, [f.key]:value};
+        queued(month+"/"+id, () => ref.update({[f.key]:value}));
+      }
+    };
+    input.onkeydown = e => { if (e.key === "Enter") input.blur(); };
+    row.inputs[name] = input;
+    label.append(input); grid.append(label);
+  });
+  const ask = el("div","confirm");
+  ask.hidden = true;
+  row.remove = button("Delete","",() => { ask.hidden = false; });
+  ask.append(el("span","","Delete this expense?"),
+    button("Delete","neg",() => queued(month+"/"+id, () => ref.delete())),
+    button("Keep","",() => { ask.hidden = true; }));
+  grid.append(row.remove);
+  row.li.append(grid, ask);
+  return row;
+}
+function updateEditRow(row, item, can){
+  row.item = item;
+  Object.entries(fields).forEach(([name, f]) => {
+    const input = row.inputs[name];
+    if (document.activeElement !== input) input.value = f.show(item[f.key]);
+    input.disabled = !can;
+  });
+  row.remove.disabled = !can;
+  row.remove.setAttribute("aria-label","Delete "+item.name);
+}
+
+function payRow(id){
+  const month = selected, ref = itemsOf(month).doc(id);
+  const row = { li: el("li"), box: el("input"), name: el("span","name"), meta: el("span","meta"), amt: el("span","amt money") };
+  row.box.type = "checkbox";
+  row.box.onchange = () => {
+    const paid = row.box.checked;
+    items = items.map(i => i.id === id ? {...i, paid, paidOn: paid ? Date.now() : null} : i);
+    const item = items.find(i => i.id === id);
+    render();
+    queued(month+"/"+id, () => ref.update({paid, paidOn:item.paidOn}));
+  };
+  const label = el("label","tick"), what = el("span","what");
+  what.append(row.name, row.meta);
+  label.append(row.box, what, row.amt);
+  row.li.append(label);
+  return row;
+}
+function updatePayRow(row, item, can){
+  row.li.className = item.paid ? "paid" : "";
+  row.box.checked = item.paid;
+  row.box.disabled = !can;
+  row.name.textContent = item.name;
+  row.amt.textContent = money(item.amountCents);
+  const d = dueText(item);
+  row.meta.textContent = d.text;
+  row.meta.className = d.late ? "meta late" : "meta";
+}
+
+function sync(list, map, sorted, create, update, can){
+  const keep = new Set(sorted.map(i => i.id));
+  [...map].forEach(([id,row]) => { if (!keep.has(id)) { row.li.remove(); map.delete(id); } });
+  const busy = list.contains(document.activeElement);
+  sorted.forEach((item,n) => {
+    let row = map.get(item.id);
+    const fresh = !row;
+    if (fresh) { row = create(item.id); map.set(item.id,row); }
+    update(row, item, can);
+    if (busy) { if (fresh) list.append(row.li); }
+    else if (list.children[n] !== row.li) list.insertBefore(row.li, list.children[n] || null);
+  });
+}
+function renderList(ready, can){
+  const sorted = ready ? [...items].sort((a,b) => ((a.dueDay||99)-(b.dueDay||99)) || a.name.localeCompare(b.name)) : [];
+  $("empty").hidden = !ready || sorted.length > 0;
+  $("payEmpty").hidden = !ready || sorted.length > 0;
+  sync($("list"), rows, sorted, editRow, updateEditRow, can);
+  sync($("payList"), payRows, sorted, payRow, updatePayRow, can);
+}
+
+function showTab(){
+  const pay = location.hash === "#payments";
+  $("expensesPanel").hidden = pay; $("paymentsPanel").hidden = !pay;
+  $("tabExpenses").setAttribute("aria-selected", String(!pay));
+  $("tabPayments").setAttribute("aria-selected", String(pay));
+}
+function goTo(name){
+  history.replaceState(null,"","#"+name);
+  showTab();
+}
+$("tabExpenses").onclick = () => goTo("expenses");
+$("tabPayments").onclick = () => goTo("payments");
+addEventListener("hashchange", showTab);
+
+$("expenseForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!editable()) return;
+  const name = $("name").value.trim(), amount = parseMoney($("amount").value), dueRaw = $("due").value.trim();
+  if (!name) return showError("formError","Give the expense a name.");
+  if (amount === null || amount === 0) return showError("formError","Enter an amount above zero, such as 1250 or 1250.50.");
+  if (dueRaw && !(/^\d{1,2}$/.test(dueRaw) && +dueRaw >= 1 && +dueRaw <= 31)) return showError("formError","Due day must be a number from 1 to 31, or left empty.");
+  showError("formError","");
+  const data = {name, amountCents:amount, dueDay: dueRaw ? +dueRaw : null};
+  const month = selected;
+  $("name").value = $("amount").value = $("due").value = "";
+  const ok = await write(async () => {
+    await ensureMonth();
+    await itemsOf(month).add({...data, paid:false, paidOn:null});
+  });
+  if (!ok && !$("name").value) {
+    $("name").value = name; $("amount").value = plain(amount); $("due").value = dueRaw;
+  }
+};
+
+$("income").oninput = () => { incomeDirty = true; };
+$("incomeForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!editable()) return;
+  const raw = $("income").value.trim();
+  const v = raw ? parseMoney(raw) : null;
+  if (raw && v === null) return showError("incomeError","Enter the income as a number, such as 25000 or 25000.50.");
+  showError("incomeError","");
+  if (await write(() => monthDoc(selected).set({incomeCents:v}))) { incomeDirty = false; render(); }
+};
+
+async function rollOver(){
+  const now = thisMonth();
+  if (rolling || !monthsReady || months.has(now)) return;
+  const prev = [...months.keys()].filter(k => k < now).sort().pop();
+  if (!prev) return;
+  rolling = true; status("Starting "+monthName(now)+"…"); render();
+  try {
+    const snap = await itemsOf(prev).get();
+    if (snap.metadata.fromCache) throw {code:"unavailable"};
+    for (const d of snap.docs) {
+      const i = d.data();
+      await itemsOf(now).doc(d.id).set({name:i.name, amountCents:i.amountCents, dueDay:i.dueDay ?? null, paid:false, paidOn:null});
+    }
+    await monthDoc(now).set({incomeCents: months.get(prev).incomeCents ?? null});
+    rolling = false;
+    status(monthName(now)+" started. Your expenses and income were copied from "+monthName(prev)+"; change anything that is different.");
+    render();
+  } catch(e) {
+    status("Could not start "+monthName(now)+". Reload the page to try again.");
+  }
+}
+
+function watchItems(){
+  if (unsubItems) unsubItems();
+  items = []; itemsReady = false; render();
+  unsubItems = itemsOf(selected).onSnapshot(q => {
+    items = q.docs.map(d => ({id:d.id, ...d.data()}));
+    if (!q.metadata.fromCache) itemsReady = true;
+    if (itemsReady && monthsReady && !rolling && $("status").textContent === "Loading your budget…") status("");
+    render();
+  }, fail);
+}
+
+function select(month){
+  selected = month; incomeDirty = false;
+  [rows,payRows].forEach(m => m.clear()); $("list").replaceChildren(); $("payList").replaceChildren();
+  showError("listError","");
+  $("name").value = $("amount").value = $("due").value = $("income").value = "";
+  showError("formError",""); showError("incomeError","");
+  renderMonths(); watchItems();
+}
+$("month").onchange = e => select(e.target.value);
+
+let openedFor = selected;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !db || thisMonth() === openedFor) return;
+  openedFor = thisMonth();
+  select(openedFor);
+  rollOver();
+});
+
+(async function start(){
+  try { readStore(); db = localStore(); }
+  catch(e) { fail(e); return; }
+  db.collection("months").onSnapshot(q => {
+    months = new Map(q.docs.map(d => [d.id, d.data()]));
+    if (!q.metadata.fromCache) {
+      const first = !monthsReady;
+      monthsReady = true;
+      if (first) { if (itemsReady) status(""); rollOver(); }
+    }
+    renderMonths(); render();
+  }, fail);
+  watchItems();
+})();
+
+showTab();
+render();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+</script>
+</body>
+</html>

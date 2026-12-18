@@ -32,7 +32,6 @@ h2{font-size:1rem;margin:0 0 10px}
 .alert{background:var(--bad-bg);color:var(--bad);border:2px solid var(--bad);border-radius:12px;padding:10px 14px;font-weight:600}
 .note{color:var(--muted);font-size:.9rem;margin:0}
 input,select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:9px 12px;min-height:42px}
-textarea{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:9px 12px;width:100%;box-sizing:border-box;margin-top:10px}
 input{width:100%;min-width:0;background:var(--bg)}
 button{cursor:pointer}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
@@ -133,14 +132,11 @@ li.paid .name,li.paid .amt{color:var(--muted);text-decoration:line-through}
 </div>
 <section class="card">
   <h2>Backup</h2>
-  <p class="note">Your figures are saved only in this browser on this device. Copy a backup after you make changes.</p>
+  <p class="note">Your figures are saved only in this browser on this device. Save a backup after you make changes.</p>
   <div class="actions">
-    <button type="button" id="backup">Copy backup</button>
-    <button type="button" id="restore">Paste a backup</button>
-  </div>
-  <textarea id="backupText" rows="5" aria-label="Backup text" placeholder="Paste your backup text here" autocomplete="off" spellcheck="false" hidden></textarea>
-  <div class="actions">
-    <button type="button" id="load" hidden>Load this backup</button>
+    <button type="button" id="backup">Save a backup</button>
+    <button type="button" id="restore">Restore a backup</button>
+    <input type="file" id="file" hidden>
   </div>
   <div id="restoreAsk" class="confirm" hidden>
     <span>Replace everything here with the backup?</span>
@@ -224,36 +220,41 @@ function localStore(){
   return {doc, collection};
 }
 
-function showBackupText(value){
-  $("backupText").value = value;
-  $("backupText").hidden = false;
+function downloadBackup(file){
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  $("backupNote").textContent = "Backup saved to your downloads.";
 }
 $("backup").onclick = async () => {
-  const text = JSON.stringify(readStore());
-  $("load").hidden = true; $("restoreAsk").hidden = true; $("backupText").hidden = true;
-  try {
-    await navigator.clipboard.writeText(text);
-    $("backupNote").textContent = "Backup copied. Paste it into a note or a message to yourself to keep it.";
-  } catch(e) {
-    showBackupText(text);
-    $("backupText").select();
-    $("backupNote").textContent = "Select all the text above, copy it, and keep it somewhere safe.";
+  const name = "household-budget-backup-"+new Date().toLocaleDateString("en-CA")+".txt";
+  const file = new File([JSON.stringify(readStore(),null,1)], name, {type:"text/plain"});
+  if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file]}); $("backupNote").textContent = "Backup shared."; }
+    catch(e) {
+      if (e.name === "AbortError") $("backupNote").textContent = "Backup cancelled. Nothing was saved.";
+      else downloadBackup(file);
+    }
+    return;
   }
+  downloadBackup(file);
 };
 let pending = null;
-$("restore").onclick = () => {
-  showBackupText("");
-  $("load").hidden = false; $("restoreAsk").hidden = true;
-  $("backupNote").textContent = "";
-};
-$("load").onclick = () => {
+$("restore").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
   try {
-    pending = JSON.parse($("backupText").value.trim());
+    pending = JSON.parse(await file.text());
     if (!isBudget(pending)) throw new Error();
     $("restoreAsk").hidden = false; $("backupNote").textContent = "";
   } catch(e) {
     pending = null; $("restoreAsk").hidden = true;
-    $("backupNote").textContent = "That text is not a complete budget backup. Nothing was changed.";
+    $("backupNote").textContent = "That file is not a budget backup. Nothing was changed.";
   }
 };
 $("restoreNo").onclick = () => { pending = null; $("restoreAsk").hidden = true; };
